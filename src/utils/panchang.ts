@@ -244,20 +244,8 @@ export function normalizeAngle(angle: number): number {
   return a;
 }
 
-export function calculatePanchang(date: Date): PanchangData {
-  let year = date.getUTCFullYear();
-  let month = date.getUTCMonth() + 1;
-  const day = date.getUTCDate() + (date.getUTCHours() / 24) + (date.getUTCMinutes() / 1440) + (date.getUTCSeconds() / 86400);
-
-  if (month <= 2) {
-    year -= 1;
-    month += 12;
-  }
-
-  const A = Math.floor(year / 100);
-  const B = 2 - A + Math.floor(A / 4);
-  const JD = Math.floor(365.25 * (year + 4716)) + Math.floor(30.6001 * (month + 1)) + day + B - 1524.5;
-  const T = (JD - 2451545.0) / 36525;
+export function getPositionsForJD(jd: number) {
+  const T = (jd - 2451545.0) / 36525;
 
   // Mean longitude of Sun
   const L0 = normalizeAngle(280.46646 + 36000.76983 * T + 0.0003032 * T * T);
@@ -291,16 +279,52 @@ export function calculatePanchang(date: Date): PanchangData {
     0.114 * Math.sin(2 * F_rad)
   );
 
-  // Moon's Ecliptic Latitude (inclination of lunar orbit to ecliptic is ~5.145°, creating up to ~5.2° latitude)
+  // Moon's Ecliptic Latitude
   const moonLatitude = 5.128 * Math.sin(F_rad) + 0.281 * Math.sin(Mp_rad + F_rad);
 
   // Lahiri Ayanamsa computation
-  const ayanamsa = 23.85 + (1.396 / 100) * ((date.getFullYear() - 2000) + (month / 12));
+  const yearApprox = 2000.0 + (jd - 2451545.0) / 365.25;
+  const ayanamsa = 23.85 + (1.396 / 100) * (yearApprox - 2000);
   const siderealSun = normalizeAngle(tropicalSun - ayanamsa);
   const siderealMoon = normalizeAngle(tropicalMoon - ayanamsa);
+  const relativeAngle = normalizeAngle(tropicalMoon - tropicalSun);
+
+  return {
+    tropicalSun,
+    tropicalMoon,
+    siderealSun,
+    siderealMoon,
+    relativeAngle,
+    ayanamsa,
+    moonLatitude
+  };
+}
+
+export function calculatePanchang(date: Date): PanchangData {
+  let year = date.getUTCFullYear();
+  let month = date.getUTCMonth() + 1;
+  const day = date.getUTCDate() + (date.getUTCHours() / 24) + (date.getUTCMinutes() / 1440) + (date.getUTCSeconds() / 86400);
+
+  if (month <= 2) {
+    year -= 1;
+    month += 12;
+  }
+
+  const A = Math.floor(year / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  const JD = Math.floor(365.25 * (year + 4716)) + Math.floor(30.6001 * (month + 1)) + day + B - 1524.5;
+
+  const {
+    tropicalSun,
+    tropicalMoon,
+    siderealSun,
+    siderealMoon,
+    relativeAngle,
+    ayanamsa,
+    moonLatitude
+  } = getPositionsForJD(JD);
 
   // Relative elongation between Moon and Sun (0 to 360 deg)
-  const relativeAngle = normalizeAngle(tropicalMoon - tropicalSun);
   const tithiIndexRaw = Math.floor(relativeAngle / 12);
   const tithiAngleRem = relativeAngle % 12;
   const tithiProgressPercent = Math.round((tithiAngleRem / 12) * 100);
@@ -319,9 +343,34 @@ export function calculatePanchang(date: Date): PanchangData {
   // Vaar (Day of week)
   const vaarIndexRaw = date.getDay();
 
-  // Maas (Solar/Lunar representation)
-  let maasIndex = Math.floor(siderealSun / 30);
-  maasIndex = (maasIndex + 1) % 12;
+  // =========================================================================
+  // ASTRONOMICAL CHANDRA MĀSA (LUNAR MONTH) CALCULATION:
+  // In the lunisolar Hindu calendar, a lunar month is governed by the conjunction
+  // (New Moon, Amavasya, Δθ = 0°). The lunar month is named after the sidereal
+  // solar Rashi in which that New Moon conjunction occurs:
+  // Sun in Meena (11) -> Chaitra (0), Mesha (0) -> Vaisakha (1), ..., Kanya (5) -> Ashvina (6), Tula (6) -> Kartika (7).
+  // =========================================================================
+  const daysSinceNewMoon = relativeAngle / 12.190747;
+  let nmJd = JD - daysSinceNewMoon;
+  // Newton-Raphson refinement to locate the exact preceding Amavasya conjunction
+  for (let i = 0; i < 3; i++) {
+    const nmPos = getPositionsForJD(nmJd);
+    let err = nmPos.relativeAngle;
+    if (err > 180) err -= 360;
+    nmJd -= err / 12.190747;
+  }
+  const nmSunSidereal = getPositionsForJD(nmJd).siderealSun;
+  const nmSunRashi = Math.floor(nmSunSidereal / 30);
+  const amantaMaasIndex = (nmSunRashi + 1) % 12;
+
+  // In Purnimanta (North Indian tradition), the month begins on Purnima (Full Moon).
+  // During Shukla Paksha (waxing, Δθ < 180°), both Amanta and Purnimanta have the same month name.
+  // During Krishna Paksha (waning, Δθ >= 180°), Purnimanta has already transitioned into the NEXT month.
+  const purnimantaMaasIndex = isShukla ? amantaMaasIndex : (amantaMaasIndex + 1) % 12;
+
+  const purnimantaMaas = MAAS_NAMES[purnimantaMaasIndex];
+  const amantaMaas = MAAS_NAMES[amantaMaasIndex];
+  const isSameMaas = purnimantaMaasIndex === amantaMaasIndex;
 
   // Rashis
   const moonRashiIndex = Math.floor(siderealMoon / 30);
@@ -340,7 +389,7 @@ export function calculatePanchang(date: Date): PanchangData {
 
   const vikramSamvatYear = date.getFullYear() + 57;
 
-  const currentMaas = MAAS_NAMES[maasIndex];
+  const currentMaas = purnimantaMaas;
 
   // Match static festival if date matches YYYY-MM-DD
   const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -398,6 +447,11 @@ export function calculatePanchang(date: Date): PanchangData {
     },
     maas: currentMaas.hi,
     maasEn: currentMaas.en,
+    maasPurnimanta: purnimantaMaas.hi,
+    maasPurnimantaEn: purnimantaMaas.en,
+    maasAmanta: amantaMaas.hi,
+    maasAmantaEn: amantaMaas.en,
+    isSameMaas,
     vaar: vaarData.hi,
     vaarEn: vaarData.en,
     samvatsar: `${vikramSamvatYear}`,

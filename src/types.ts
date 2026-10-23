@@ -53,6 +53,11 @@ export interface PanchangData {
   nakshatra: NakshatraInfo;
   maas: string;
   maasEn: string;
+  maasPurnimanta: string;
+  maasPurnimantaEn: string;
+  maasAmanta: string;
+  maasAmantaEn: string;
+  isSameMaas: boolean;
   vaar: string;
   vaarEn: string;
   samvatsar: string;

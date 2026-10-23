@@ -269,8 +269,15 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 </div>
               </div>
               <div className="mt-2 pt-1.5 border-t border-white/5">
-                <span className="text-[11px] font-medium text-slate-400 block truncate">
-                  {language === 'hi' ? 'पूर्णिमान्त प्रणाली' : 'Purnimanta System'}
+                <span 
+                  className="text-[11px] font-medium text-slate-400 block truncate"
+                  title={panchang.isSameMaas 
+                    ? (language === 'hi' ? 'पूर्णिमान्त एवं अमान्त दोनों' : 'Purnimanta & Amanta') 
+                    : (language === 'hi' ? `पूर्णिमान्त: ${panchang.maasPurnimanta} | अमान्त: ${panchang.maasAmanta}` : `Purnimanta: ${panchang.maasPurnimantaEn} | Amanta: ${panchang.maasAmantaEn}`)}
+                >
+                  {panchang.isSameMaas 
+                    ? (language === 'hi' ? 'पूर्णिमान्त एवं अमान्त' : 'Purnimanta & Amanta') 
+                    : (language === 'hi' ? `अमान्त: ${panchang.maasAmanta}` : `Amanta: ${panchang.maasAmantaEn}`)}
                 </span>
               </div>
             </div>

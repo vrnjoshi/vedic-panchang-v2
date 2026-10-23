@@ -4,7 +4,18 @@ export const maxDuration = 60;
 
 export async function POST(request: Request) {
   try {
-    const { date, tithi, nakshatra, angle, language } = await request.json();
+    const { 
+      date, 
+      tithi, 
+      nakshatra, 
+      maas, 
+      maasAmanta, 
+      paksha, 
+      isSameMaas, 
+      isShukla, 
+      angle, 
+      language 
+    } = await request.json();
     const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
@@ -12,11 +23,29 @@ export async function POST(request: Request) {
     }
 
     // STEP 1: AI Scriptwriter (Gemini 3.8 Flash)
-    const scriptPrompt = `You are a cinematic Vedic astronomer. Today is ${date}. Current Tithi: ${tithi}. Active Nakshatra: ${nakshatra}. The Moon is ${angle} degrees ahead of the Sun. Language: ${language === 'hi' ? 'Hindi' : 'English'}.
+    const traditionContext = isSameMaas
+      ? (language === 'hi' ? 'शुक्ल पक्ष में पूर्णिमान्त और अमान्त दोनों प्रणालियों में मास समान रहता है' : 'in Shukla Paksha, both Purnimanta and Amanta systems agree on the month name')
+      : (language === 'hi' ? `कृष्ण पक्ष में पूर्णिमान्त मास ${maas} है जबकि अमान्त मास ${maasAmanta} है` : `in Krishna Paksha, the Purnimanta tradition marks ${maas} while Amanta marks ${maasAmanta}`);
 
-CRITICAL: Write maximum 15 to 20 words. Be extremely concise. State the Moon's position, the Tithi, the Nakshatra, and the Navratri festival deity. Do not add poetic filler.
+    const scriptPrompt = `You are a cinematic Vedic astronomer and celestial guide narrating an interactive 3D cosmos.
+Today's Astronomical Coordinates:
+- Gregorian Date: ${date}
+- Lunar Day (Tithi): ${tithi}
+- Lunar Fortnight (Paksha): ${paksha}
+- Lunar Month (Masa): ${maas} (${traditionContext})
+- Active Nakshatra: ${nakshatra}
+- Lunar Elongation from Sun: ${angle}°
 
-CRITICAL INSTRUCTION: Output ONLY the raw spoken text. Do not include introductory filler, quotes, or markdown.`;
+Core Lunisolar Calendar Principles to articulate:
+1. Every lunar day is uniquely identified by the trio: Māsa (lunar month), Pakṣa (fortnight), and Tithi (lunar day).
+2. Tradition nuance: ${traditionContext}.
+3. The lunar year is ~11 days shorter than the solar year, which is why Hindu festival dates move annually on the Gregorian calendar.
+
+Instructions:
+- Write an inspiring, concise narration of 35 to 45 words.
+- Language: ${language === 'hi' ? 'Hindi' : 'English'}.
+- Smoothly weave in the current Tithi, Paksha, Masa, Nakshatra, and why the 11-day shorter lunar year shifts festival dates.
+- CRITICAL: Output ONLY the raw spoken text. Do NOT include greetings, intro filler, markdown, quotes, or asterisks.`;
 
     const textRes = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
