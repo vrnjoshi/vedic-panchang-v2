@@ -181,12 +181,14 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         )}
 
         {/* Date Display with Live Status and Reset to Today */}
-        <div className="bg-white/5 p-3 rounded-xl border border-white/10 space-y-2">
-          {/* Top row: Gregorian Date & Reset to Today button */}
-          <div className="flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
-            <div className="flex items-center gap-1.5 text-xs sm:text-sm text-slate-200 font-semibold min-w-0 flex-1">
-              <Calendar className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="break-words leading-tight">{headerDate}</span>
+        <div className="bg-white/5 p-3 rounded-xl border border-white/10 space-y-1.5">
+          {/* Single row: full localized date+time & Today/Reset button */}
+          <div className="flex items-start justify-between gap-2 flex-wrap sm:flex-nowrap">
+            <div className="flex items-start gap-1.5 min-w-0 flex-1">
+              <Calendar className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <p className="text-xs sm:text-sm font-semibold text-slate-100 break-words leading-snug">
+                {formattedDate}
+              </p>
             </div>
 
             {offsetDays !== 0 ? (
@@ -207,24 +209,19 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             )}
           </div>
 
-          {/* Localized Date & Geocentric Subtitle */}
-          <div>
-            <p className="text-xs sm:text-sm font-semibold text-slate-100 break-words leading-snug">
-              {formattedDate}
-            </p>
-            <div className="flex items-center justify-between gap-1.5 text-[11px] text-slate-400 mt-1">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">
-                  {language === 'hi' ? 'स्थानीय समय व भूकेन्द्रीय निर्देशांक' : 'Local Time & Geocentric Coordinates'}
-                </span>
-              </div>
-              {offsetDays !== 0 && (
-                <span className="text-[10px] text-amber-400 font-mono font-medium px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 shrink-0 whitespace-nowrap">
-                  {offsetDays > 0 ? `+${offsetDays.toFixed(1)}d` : `${offsetDays.toFixed(1)}d`}
-                </span>
-              )}
+          {/* Geocentric Subtitle */}
+          <div className="flex items-center justify-between gap-1.5 text-[11px] text-slate-400">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">
+                {language === 'hi' ? 'स्थानीय समय व भूकेन्द्रीय निर्देशांक' : 'Local Time & Geocentric Coordinates'}
+              </span>
             </div>
+            {offsetDays !== 0 && (
+              <span className="text-[10px] text-amber-400 font-mono font-medium px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 shrink-0 whitespace-nowrap">
+                {offsetDays > 0 ? `+${offsetDays.toFixed(1)}d` : `${offsetDays.toFixed(1)}d`}
+              </span>
+            )}
           </div>
         </div>
 

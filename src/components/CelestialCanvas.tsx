@@ -47,7 +47,6 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
   const activeSectorArcRef = useRef<THREE.Line | null>(null);
   const activeSectorBoundariesRef = useRef<THREE.LineSegments | null>(null);
   const activeNakshatraBeaconRef = useRef<THREE.Sprite | null>(null);
-  const activeNakshatraLabelRef = useRef<THREE.Sprite | null>(null);
   const sightlineLabelRef = useRef<THREE.Sprite | null>(null);
 
   // Interaction state
@@ -123,51 +122,6 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     ctx.moveTo(8, 128);
     ctx.lineTo(248, 128);
     ctx.stroke();
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.needsUpdate = true;
-    return texture;
-  };
-
-  // 3D Floating Badge Label explicitly marking "CURRENT NAKSHATRA / वर्तमान नक्षत्र"
-  const createActiveLabelTexture = (lang: 'hi' | 'en', name: string, num: number) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 180;
-    const ctx = canvas.getContext('2d')!;
-    ctx.clearRect(0, 0, 640, 180);
-
-    // Rounded background pill with generous padding
-    const rx = 16, ry = 16, rw = 608, rh = 148, radius = 36;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(rx, ry, rw, rh, radius) : ctx.rect(rx, ry, rw, rh);
-    ctx.fill();
-
-    // High-visibility golden border
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 8;
-    ctx.stroke();
-
-    // Pulsing indicator dot
-    ctx.fillStyle = '#f59e0b';
-    ctx.beginPath();
-    ctx.arc(72, 90, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    // Title line: "CURRENT NAKSHATRA" or "वर्तमान सक्रिय नक्षत्र"
-    ctx.font = '900 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillStyle = '#fbbf24';
-    ctx.textAlign = 'left';
-    ctx.fillText(lang === 'hi' ? 'वर्तमान सक्रिय नक्षत्र' : 'CURRENT NAKSHATRA', 114, 70);
-
-    // Subtitle line: "#{num}. {Name}"
-    ctx.font = '900 48px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(`#${num}. ${name}`, 114, 126);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.needsUpdate = true;
@@ -635,18 +589,6 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     scene.add(beaconSprite);
     activeNakshatraBeaconRef.current = beaconSprite;
 
-    // Floating Label Sprite for "CURRENT NAKSHATRA"
-    const labelMat = new THREE.SpriteMaterial({
-      map: createActiveLabelTexture(language, panchang.nakshatra.name, panchang.nakshatra.index + 1),
-      transparent: true,
-      opacity: 0.98,
-      depthWrite: false,
-    });
-    const labelSprite = new THREE.Sprite(labelMat);
-    labelSprite.scale.set(5.0, 1.4, 1);
-    scene.add(labelSprite);
-    activeNakshatraLabelRef.current = labelSprite;
-
     // Floating Sightline Label Sprite
     const sightLabelMat = new THREE.SpriteMaterial({
       map: createSightlineLabelTexture(language),
@@ -1033,13 +975,6 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
 
     if (activeNakshatraBeaconRef.current) {
       activeNakshatraBeaconRef.current.position.set(badgeX, 0.3, badgeZ);
-    }
-
-    if (activeNakshatraLabelRef.current) {
-      activeNakshatraLabelRef.current.position.set(badgeX, 2.7, badgeZ);
-      const nakshatraDisplayName = language === 'hi' ? panchang.nakshatra.name : panchang.nakshatra.nameEn;
-      activeNakshatraLabelRef.current.material.map = createActiveLabelTexture(language, nakshatraDisplayName, activeIdx + 1);
-      activeNakshatraLabelRef.current.material.needsUpdate = true;
     }
 
     // Active Nakshatra Highlighting on Sprites:
