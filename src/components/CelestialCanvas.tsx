@@ -9,17 +9,11 @@ import { useLanguage } from '../context/LanguageContext';
 interface CelestialCanvasProps {
   panchang: PanchangData;
   offsetDays?: number;
-  isPlaying?: boolean;
-  subtitles?: string;
-  cameraFocus?: 'default' | 'moon' | 'sun' | 'nakshatra';
 }
 
 export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
   panchang,
   offsetDays = 0,
-  isPlaying = false,
-  subtitles = '',
-  cameraFocus = 'default',
 }) => {
   const { language } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -55,13 +49,6 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
   const rotationVelocityRef = useRef({ x: 0, y: 0 });
   const targetSceneRotationRef = useRef({ x: 0.35, y: -0.4 });
   const targetCameraPosRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 16, 26));
-
-  // Refs for camera choreography (kept in sync with props via useEffect)
-  const isPlayingRef = useRef(isPlaying);
-  const cameraFocusRef = useRef(cameraFocus);
-  const wasSpeakingRef = useRef(false);
-  const initialDistanceRef = useRef(26);
-  const initialCamYRef = useRef(16);
 
   const orbitRadiusSun = 15;
   const orbitRadiusMoon = 5.4;
@@ -362,10 +349,6 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     const isMobile = width < 640 || width < height;
     const initialDistance = isMobile ? 38 : 26;
     const initialCamY = isMobile ? 22 : 16;
-
-    // Persist initial camera values for speaking-mode transitions
-    initialDistanceRef.current = initialDistance;
-    initialCamYRef.current = initialCamY;
 
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
     camera.position.set(0, initialCamY, initialDistance);
@@ -784,35 +767,6 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
         activeNakshatraBeaconRef.current.material.rotation += 0.005;
       }
 
-      // ── Camera Choreography: driven by cameraFocusRef ──
-      const focus = cameraFocusRef.current;
-
-      if (focus !== 'default') {
-        wasSpeakingRef.current = true;
-
-        if (focus === 'moon') {
-          // Close fly-in near the moon's orbital region
-          targetCameraPosRef.current.lerp(new THREE.Vector3(0, 5, 9), 0.04);
-          targetSceneRotationRef.current.x += (0.1 - targetSceneRotationRef.current.x) * 0.04;
-        } else if (focus === 'sun') {
-          // Documentary angle looking across the sun
-          targetCameraPosRef.current.lerp(new THREE.Vector3(15, 25, 15), 0.04);
-          targetSceneRotationRef.current.x += (0.15 - targetSceneRotationRef.current.x) * 0.04;
-        } else if (focus === 'nakshatra') {
-          // Wide top-down view to reveal the full nakshatra ring
-          targetCameraPosRef.current.lerp(new THREE.Vector3(0, 44, 4), 0.04);
-          targetSceneRotationRef.current.x += (-Math.PI / 2.4 - targetSceneRotationRef.current.x) * 0.04;
-        }
-      } else if (wasSpeakingRef.current) {
-        // Smoothly return to the default perspective after sequence ends
-        const defaultPos = new THREE.Vector3(0, initialCamYRef.current, initialDistanceRef.current);
-        targetCameraPosRef.current.lerp(defaultPos, 0.04);
-        targetSceneRotationRef.current.x += (0.35 - targetSceneRotationRef.current.x) * 0.04;
-        if (targetCameraPosRef.current.distanceTo(defaultPos) < 0.1) {
-          wasSpeakingRef.current = false;
-        }
-      }
-
       if (cameraRef.current) {
         cameraRef.current.position.lerp(targetCameraPosRef.current, 0.06);
         cameraRef.current.lookAt(0, 0, 0);
@@ -849,15 +803,6 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       renderer.dispose();
     };
   }, []);
-
-  // Keep refs in sync with props for the animation loop closure
-  useEffect(() => {
-    isPlayingRef.current = isPlaying;
-  }, [isPlaying]);
-
-  useEffect(() => {
-    cameraFocusRef.current = cameraFocus;
-  }, [cameraFocus]);
 
   // Update Sun & Moon coordinates, Geocentric Lunar Sightline, Active Nakshatra Highlight & Sector
   useEffect(() => {
@@ -1027,31 +972,24 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
         style={{ touchAction: 'none' }}
       />
 
-      {/* Bottom info strip: shows AI subtitles during playback, static sightline label otherwise */}
+      {/* Bottom info strip: static sightline label */}
       <div className="pointer-events-none absolute bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-10 w-[94%] sm:w-auto max-w-lg text-center px-2 mb-[env(safe-area-inset-bottom,0px)]">
-        {subtitles && isPlaying ? (
-          <div className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-slate-950/90 backdrop-blur-md border border-sky-500/30 text-xs sm:text-sm font-semibold shadow-xl text-slate-100 text-center">
-            <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0 animate-pulse" />
-            <span className="leading-snug">{subtitles}</span>
-          </div>
-        ) : (
-          <div className="inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full bg-slate-950/90 backdrop-blur-md border border-cyan-500/30 text-xs sm:text-sm font-semibold shadow-xl text-slate-200 text-left sm:text-center">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0 animate-ping" />
-            <span className="leading-snug break-words">
-              {language === 'hi' ? (
-                <>
-                  <strong className="text-cyan-300 font-bold">दृष्टि रेखा:</strong> पृथ्वी-चन्द्रमा की सीध नक्षत्र{' '}
-                  <strong className="text-amber-300 font-bold">{panchang.nakshatra.name}</strong> ({panchang.nakshatra.index + 1}वां, 13°20' क्षेत्र) के सम्मुख है
-                </>
-              ) : (
-                <>
-                  <strong className="text-cyan-300 font-bold">Lunar Sightline:</strong> Earth→Moon aligns with{' '}
-                  <strong className="text-amber-300 font-bold">{panchang.nakshatra.nameEn}</strong> (#{panchang.nakshatra.index + 1}, 13°20' sector)
-                </>
-              )}
-            </span>
-          </div>
-        )}
+        <div className="inline-flex items-center gap-2 sm:gap-2.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full bg-slate-950/90 backdrop-blur-md border border-cyan-500/30 text-xs sm:text-sm font-semibold shadow-xl text-slate-200 text-left sm:text-center">
+          <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shrink-0 animate-ping" />
+          <span className="leading-snug break-words">
+            {language === 'hi' ? (
+              <>
+                <strong className="text-cyan-300 font-bold">दृष्टि रेखा:</strong> पृथ्वी-चन्द्रमा की सीध नक्षत्र{' '}
+                <strong className="text-amber-300 font-bold">{panchang.nakshatra.name}</strong> ({panchang.nakshatra.index + 1}वां, 13°20' क्षेत्र) के सम्मुख है
+              </>
+            ) : (
+              <>
+                <strong className="text-cyan-300 font-bold">Lunar Sightline:</strong> Earth→Moon aligns with{' '}
+                <strong className="text-amber-300 font-bold">{panchang.nakshatra.nameEn}</strong> (#{panchang.nakshatra.index + 1}, 13°20' sector)
+              </>
+            )}
+          </span>
+        </div>
       </div>
     </div>
   );
