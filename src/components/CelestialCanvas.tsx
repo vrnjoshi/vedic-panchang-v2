@@ -84,14 +84,14 @@ const SKY_FRAGMENT_SHADER = `
     vec3 nebulaAmber = vec3(0.45, 0.24, 0.12) * band * smoothstep(0.55, 0.92, n2) * 0.22;
     vec3 darkSky = darkBase + nebulaIndigo + nebulaAmber;
 
-    // Light Mode: Solar Observatory Upper-Atmosphere Dome
-    vec3 lightZenith = vec3(0.42, 0.65, 0.92);
-    vec3 lightMid = vec3(0.75, 0.87, 0.98);
-    vec3 lightHorizon = vec3(0.93, 0.96, 0.99);
+    // Light Mode: Solar Observatory Cerulean Sky Dome
+    vec3 lightZenith = vec3(0.18, 0.38, 0.72);
+    vec3 lightMid = vec3(0.42, 0.64, 0.88);
+    vec3 lightHorizon = vec3(0.72, 0.85, 0.96);
     vec3 lightBase = mix(lightZenith, lightMid, smoothstep(0.85, 0.2, yAbs));
     lightBase = mix(lightBase, lightHorizon, horizonFactor);
-    float cloudWisp = smoothstep(0.45, 0.85, n1) * 0.08;
-    vec3 solarEclipticGlow = vec3(0.99, 0.92, 0.78) * pow(1.0 - yAbs, 4.0) * 0.25;
+    float cloudWisp = smoothstep(0.45, 0.85, n1) * 0.05;
+    vec3 solarEclipticGlow = vec3(0.99, 0.88, 0.68) * pow(1.0 - yAbs, 4.0) * 0.16;
     vec3 lightSky = lightBase + vec3(cloudWisp) + solarEclipticGlow;
 
     vec3 finalColor = mix(darkSky, lightSky, clamp(uThemeMix, 0.0, 1.0));
@@ -252,16 +252,18 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       grd.addColorStop(0.8, 'rgba(153, 27, 27, 0.12)');
       grd.addColorStop(1, 'rgba(0, 0, 0, 0)');
     } else {
-      grd.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
-      grd.addColorStop(0.28, 'rgba(245, 158, 11, 0.65)');
-      grd.addColorStop(0.58, 'rgba(217, 119, 6, 0.28)');
-      grd.addColorStop(0.84, 'rgba(180, 83, 9, 0.08)');
-      grd.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      grd.addColorStop(0, 'rgba(255, 247, 200, 1)');
+      grd.addColorStop(0.24, 'rgba(249, 115, 22, 0.88)');
+      grd.addColorStop(0.52, 'rgba(234, 88, 12, 0.48)');
+      grd.addColorStop(0.78, 'rgba(217, 119, 6, 0.16)');
+      grd.addColorStop(1, 'rgba(217, 119, 6, 0)');
     }
     ctx.fillStyle = grd;
     ctx.fillRect(0, 0, 256, 256);
 
-    return new THREE.CanvasTexture(canvas);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   };
 
   // Pulsing Target Beacon Halo for Active Nakshatra
@@ -298,6 +300,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     ctx.stroke();
 
     const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
     texture.needsUpdate = true;
     return texture;
   };
@@ -315,7 +318,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     const ctx = canvas.getContext('2d')!;
     ctx.clearRect(0, 0, 440, 80);
 
-    ctx.fillStyle = mode === 'dark' ? 'rgba(2, 6, 23, 0.88)' : 'rgba(255, 255, 255, 0.92)';
+    ctx.fillStyle = mode === 'dark' ? 'rgba(2, 6, 23, 0.9)' : 'rgba(255, 255, 255, 0.96)';
     ctx.beginPath();
     if (ctx.roundRect) {
       ctx.roundRect(10, 10, 420, 60, 20);
@@ -323,12 +326,12 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       ctx.rect(10, 10, 420, 60);
     }
     ctx.fill();
-    ctx.strokeStyle = mode === 'dark' ? 'rgba(56, 189, 248, 0.7)' : 'rgba(2, 132, 199, 0.65)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = mode === 'dark' ? 'rgba(56, 189, 248, 0.75)' : 'rgba(2, 132, 199, 0.9)';
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
     ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillStyle = mode === 'dark' ? '#38bdf8' : '#0369a1';
+    ctx.fillStyle = mode === 'dark' ? '#38bdf8' : '#0c4a6e';
     ctx.textAlign = 'center';
     ctx.fillText(
       lang === 'hi' ? 'दृष्टि रेखा (पृथ्वी ➔ चन्द्र ➔ नक्षत्र)' : 'Lunar Sightline (Earth ➔ Moon)',
@@ -337,6 +340,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     );
 
     const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
     texture.needsUpdate = true;
     sightlineLabelCacheRef.current[key] = texture;
     return texture;
@@ -362,9 +366,9 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       bgGrad.addColorStop(0.7, 'rgba(15, 23, 42, 0.96)');
       bgGrad.addColorStop(1, 'rgba(217, 119, 6, 0.92)');
     } else {
-      bgGrad.addColorStop(0, 'rgba(255, 253, 245, 0.98)');
-      bgGrad.addColorStop(0.72, 'rgba(254, 243, 199, 0.97)');
-      bgGrad.addColorStop(1, 'rgba(217, 119, 6, 0.9)');
+      bgGrad.addColorStop(0, 'rgba(255, 252, 240, 0.99)');
+      bgGrad.addColorStop(0.74, 'rgba(254, 243, 199, 0.98)');
+      bgGrad.addColorStop(1, 'rgba(217, 119, 6, 0.95)');
     }
 
     ctx.fillStyle = bgGrad;
@@ -373,8 +377,8 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     ctx.fill();
 
     // Outer metallic boundary ring
-    ctx.strokeStyle = mode === 'dark' ? '#fbbf24' : '#b45309';
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = mode === 'dark' ? '#fbbf24' : '#92400e';
+    ctx.lineWidth = mode === 'dark' ? 10 : 12;
     ctx.beginPath();
     ctx.arc(256, 256, 234, 0, Math.PI * 2);
     ctx.stroke();
@@ -452,6 +456,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     ctx.restore();
 
     const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
     texture.minFilter = THREE.LinearFilter;
     texture.magFilter = THREE.LinearFilter;
     texture.generateMipmaps = true;
@@ -656,8 +661,9 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       color: 0xffffff,
       transparent: true,
       blending: initialBlend,
-      opacity: isDarkInit ? 0.92 : 0.78,
+      opacity: isDarkInit ? 0.92 : 0.85,
       depthWrite: false,
+      toneMapped: false,
     });
     const sunGlow = new THREE.Sprite(sunGlowMat);
     sunGlow.scale.set(8.8, 8.8, 1);
@@ -753,8 +759,9 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     const sightLabelMat = new THREE.SpriteMaterial({
       map: getSightlineLabelTexture(languageRef.current, themeRef.current),
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.95,
       depthWrite: false,
+      toneMapped: false,
     });
     const sightLabelSprite = new THREE.Sprite(sightLabelMat);
     sightLabelSprite.scale.set(3.4, 0.65, 1);
@@ -842,6 +849,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
           transparent: true,
           opacity: 1.0,
           depthWrite: false,
+          toneMapped: false,
         });
         const sprite = new THREE.Sprite(spriteMat);
         sprite.userData = { nakshatraIndex: i };
@@ -1017,7 +1025,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
         initialPinchDist = dist;
 
         const currentDist = targetCameraPosRef.current.length();
-        const newDist = Math.max(14, Math.min(55, currentDist + delta));
+        const newDist = Math.max(14, Math.min(75, currentDist + delta));
         targetCameraPosRef.current.setLength(newDist);
       }
     };
@@ -1035,7 +1043,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       }
       const zoomFactor = e.deltaY * 0.025;
       const currentDist = targetCameraPosRef.current.length();
-      const newDist = Math.max(14, Math.min(55, currentDist + zoomFactor));
+      const newDist = Math.max(14, Math.min(75, currentDist + zoomFactor));
       targetCameraPosRef.current.setLength(newDist);
     };
 
@@ -1181,10 +1189,13 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       sunProminence2Ref.current.material.color.setHex(isDark ? 0xffaa44 : 0xea580c);
       sunProminence2Ref.current.material.needsUpdate = true;
     }
+    if (ambientLightRef.current) {
+      ambientLightRef.current.color.setHex(isDark ? 0x334155 : 0xcbd5e1);
+    }
     if (sunGlowRef.current && sunGlowDarkTexRef.current && sunGlowLightTexRef.current) {
       sunGlowRef.current.material.blending = blendMode;
       sunGlowRef.current.material.map = isDark ? sunGlowDarkTexRef.current : sunGlowLightTexRef.current;
-      sunGlowRef.current.material.opacity = isDark ? 0.92 : 0.78;
+      sunGlowRef.current.material.opacity = isDark ? 0.92 : 0.85;
       sunGlowRef.current.material.needsUpdate = true;
     }
     if (activeNakshatraBeaconRef.current) {
@@ -1257,8 +1268,14 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     const baseY = defaultCamYRef.current;
 
     if (cameraPreset === 'top') {
-      targetCameraPosRef.current.set(0, baseDist * 1.18, 5.5);
-      targetSceneRotationRef.current.x = 0.04;
+      const aspect = cameraRef.current?.aspect || 1.6;
+      const halfFovRad = (45 / 2) * (Math.PI / 180);
+      // Ensure full 22.5-unit ring radius + HUD margins fit vertically and horizontally
+      const minYVertical = 25.5 / Math.tan(halfFovRad);
+      const minYHorizontal = 24.5 / (Math.tan(halfFovRad) * Math.max(aspect, 0.6));
+      const topY = Math.max(minYVertical, minYHorizontal);
+      targetCameraPosRef.current.set(0, topY, 3.5);
+      targetSceneRotationRef.current.x = 0.02;
     } else if (cameraPreset === 'earth') {
       const moonRad = (panchangRef.current.angles.moonSidereal * Math.PI) / 180;
       targetCameraPosRef.current.set(0, baseY * 0.65, baseDist * 0.72);
@@ -1433,7 +1450,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
           sprite.material.opacity = 1.0;
         } else {
           sprite.scale.set(2.3, 2.3, 1);
-          sprite.material.opacity = theme === 'dark' ? 0.78 : 0.92;
+          sprite.material.opacity = theme === 'dark' ? 0.8 : 0.98;
         }
       });
     }
