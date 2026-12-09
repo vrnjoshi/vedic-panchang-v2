@@ -485,7 +485,7 @@ export function findNextLunarPhaseOffset(targetAngle: 0 | 180, baseDate: Date, c
   }
 
   // Mean synodic motion rate: 360° / 29.53058885 days ≈ 12.190747°/day
-  let daysForward = diff / 12.190747;
+  const daysForward = diff / 12.190747;
   let candidateOffset = currentOffset + daysForward;
 
   // Refine candidate offset using Newton-Raphson iterations with exact celestial mechanics
@@ -493,7 +493,7 @@ export function findNextLunarPhaseOffset(targetAngle: 0 | 180, baseDate: Date, c
     const testDate = new Date(baseDate.getTime() + candidateOffset * 86400000);
     const p = calculatePanchang(testDate);
     // Angular error wrapped into [-180, 180]
-    let error = ((p.angles.relative - targetAngle + 540) % 360) - 180;
+    const error = ((p.angles.relative - targetAngle + 540) % 360) - 180;
     candidateOffset -= error / 12.190747;
   }
 

@@ -50,7 +50,7 @@ export const LanguageToggle: React.FC<{ className?: string; size?: 'sm' | 'md' }
   const text = size === 'sm' ? 'text-[11px]' : 'text-xs';
 
   return (
-    <div className={`inline-flex items-center rounded-lg bg-black/40 p-0.5 border border-white/10 ${text} ${className}`}>
+    <div className={`inline-flex items-center rounded-lg bg-slate-900/5 dark:bg-black/40 p-0.5 border border-slate-900/10 dark:border-white/10 transition-colors ${text} ${className}`}>
       <button
         type="button"
         onClick={(e) => {
@@ -59,8 +59,8 @@ export const LanguageToggle: React.FC<{ className?: string; size?: 'sm' | 'md' }
         }}
         className={`${px} ${py} rounded-md transition-all font-medium ${
           language === 'hi'
-            ? 'bg-amber-500/30 text-amber-300 font-bold border border-amber-500/40 shadow-sm'
-            : 'text-slate-400 hover:text-white'
+            ? 'bg-amber-500/25 dark:bg-amber-500/30 text-amber-800 dark:text-amber-300 font-bold border border-amber-500/40 shadow-sm'
+            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
         }`}
         title="हिन्दी चुनें (Select Hindi)"
       >
@@ -74,8 +74,8 @@ export const LanguageToggle: React.FC<{ className?: string; size?: 'sm' | 'md' }
         }}
         className={`${px} ${py} rounded-md transition-all font-medium ${
           language === 'en'
-            ? 'bg-amber-500/30 text-amber-300 font-bold border border-amber-500/40 shadow-sm'
-            : 'text-slate-400 hover:text-white'
+            ? 'bg-amber-500/25 dark:bg-amber-500/30 text-amber-800 dark:text-amber-300 font-bold border border-amber-500/40 shadow-sm'
+            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
         }`}
         title="Select English"
       >
