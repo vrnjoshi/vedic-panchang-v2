@@ -1,48 +1,94 @@
 'use client';
 
 import React from 'react';
-import { LayoutDashboardIcon, X } from 'lucide-react';
+import { BookOpen, LayoutDashboardIcon, Volume2, VolumeX, X } from 'lucide-react';
 import { useLanguage, LanguageToggle } from '../context/LanguageContext';
+import { ThemeToggle } from '../context/ThemeContext';
 
 interface CinematicGuideBarProps {
   onTogglePanel: () => void;
   isPanelOpen: boolean;
+  onOpenMathGuide: () => void;
+  isAudioEnabled?: boolean;
+  onToggleAudio?: () => void;
 }
 
 export const CinematicGuideBar: React.FC<CinematicGuideBarProps> = ({
   onTogglePanel,
   isPanelOpen,
+  onOpenMathGuide,
+  isAudioEnabled = false,
+  onToggleAudio,
 }) => {
   const { language } = useLanguage();
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-30 flex flex-col justify-between p-2 sm:p-4 md:p-5 overflow-hidden">
-      <div className="flex flex-row items-start justify-between w-full">
-        {/* Top-left: Panchang drawer toggle */}
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-row items-start justify-between p-2 sm:p-4 md:p-5 gap-2">
+      {/* Top-left: Panchang drawer toggle */}
+      <button
+        id="btn-toggle-panchang"
+        onClick={onTogglePanel}
+        className="pointer-events-auto flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/80 hover:bg-white/95 dark:bg-slate-950/80 dark:hover:bg-slate-900/95 border border-slate-900/12 dark:border-white/10 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white text-xs font-semibold shadow-lg shadow-slate-900/10 dark:shadow-black/60 backdrop-blur-xl transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+        title={language === 'hi' ? 'पंचांग डेटा देखें' : 'View Panchang Data'}
+      >
+        {isPanelOpen ? (
+          <X className="w-3.5 h-3.5 shrink-0" />
+        ) : (
+          <LayoutDashboardIcon className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+        )}
+        <span className="whitespace-nowrap">
+          {isPanelOpen
+            ? language === 'hi' ? 'बंद करें' : 'Close'
+            : language === 'hi' ? 'पंचांग' : 'Panchang'}
+        </span>
+      </button>
+
+      {/* Top-right: Math Guide + Ambient Sound + Theme toggle + Language toggle */}
+      <div
+        id="top-right-controls"
+        className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 bg-white/80 dark:bg-slate-950/85 backdrop-blur-xl p-1 sm:p-1.5 rounded-2xl border border-slate-900/12 dark:border-white/10 shadow-xl shadow-slate-900/10 dark:shadow-black/70 shrink-0 transition-colors duration-300"
+      >
+        {/* Math Guide button */}
         <button
-          onClick={onTogglePanel}
-          className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950/80 hover:bg-slate-900/95 border border-white/10 text-slate-300 hover:text-white text-xs font-semibold shadow-lg backdrop-blur-md transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
-          title={language === 'hi' ? 'पंचांग डेटा देखें' : 'View Panchang Data'}
+          id="btn-open-math-guide"
+          onClick={onOpenMathGuide}
+          className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-600/25 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 hover:text-amber-950 dark:hover:text-amber-200 text-[11px] sm:text-xs font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] shrink-0"
+          title={language === 'hi' ? 'सूत्र व्याख्या (खगोलीय रहस्य सीखें)' : 'Learn Astronomical Formulas & Architecture'}
         >
-          {isPanelOpen ? (
-            <X className="w-3.5 h-3.5 shrink-0" />
-          ) : (
-            <LayoutDashboardIcon className="w-3.5 h-3.5 shrink-0" />
-          )}
+          <BookOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
           <span className="whitespace-nowrap">
-            {isPanelOpen
-              ? language === 'hi' ? 'बंद करें' : 'Close'
-              : language === 'hi' ? 'पंचांग' : 'Panchang'}
+            {language === 'hi' ? 'सूत्र' : 'Math'}
+            <span className="hidden md:inline"> {language === 'hi' ? 'सीखें' : 'Guide'}</span>
           </span>
         </button>
 
-        {/* Top-right: language toggle */}
-        <div
-          id="top-right-controls"
-          className="pointer-events-auto flex items-center bg-slate-950/85 backdrop-blur-xl p-1 sm:p-1.5 rounded-2xl border border-white/10 shadow-2xl shadow-black/70 shrink-0"
-        >
-          <LanguageToggle size="sm" />
-        </div>
+        {/* Optional Web Audio Cosmic Soundscape toggle */}
+        {onToggleAudio && (
+          <button
+            id="btn-toggle-audio"
+            onClick={onToggleAudio}
+            className={`p-1.5 rounded-xl border transition-all duration-200 shrink-0 ${
+              isAudioEnabled
+                ? 'bg-sky-500/20 border-sky-500/40 text-sky-700 dark:text-sky-300 shadow-sm'
+                : 'bg-slate-900/5 dark:bg-white/5 border-slate-900/10 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+            title={
+              language === 'hi'
+                ? isAudioEnabled ? 'ब्रह्माण्ड ध्वनि बंद करें' : 'ब्रह्माण्ड ध्वनि चालू करें'
+                : isAudioEnabled ? 'Mute Cosmic Soundscape' : 'Enable Cosmic Soundscape'
+            }
+            aria-pressed={isAudioEnabled}
+          >
+            {isAudioEnabled ? (
+              <Volume2 className="w-3.5 h-3.5" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5" />
+            )}
+          </button>
+        )}
+
+        <ThemeToggle size="sm" />
+        <LanguageToggle size="sm" />
       </div>
     </div>
   );
