@@ -7,8 +7,19 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { CameraViewPreset, PanchangData } from '../types';
 import { VEDIC_NAKSHATRAS } from '../data/nakshatras';
+import { TourChapterId } from '../data/tourChapters';
 import { useLanguage } from '../context/LanguageContext';
 import { SpaceTheme, useTheme } from '../context/ThemeContext';
+import { createGoldenVimana, VimanaRig } from '../utils/vimanaBuilder';
+
+export interface TourVisualState {
+  active: boolean;
+  chapterId: TourChapterId;
+  chapterIndex: number;
+  chapterProgress: number;
+  chaseStartMoonDeg: number;
+  chaseStartSunDeg: number;
+}
 
 interface CelestialCanvasProps {
   panchang: PanchangData;
@@ -17,6 +28,7 @@ interface CelestialCanvasProps {
   onCameraPresetChange?: (preset: CameraViewPreset) => void;
   selectedNakshatraIndex?: number | null;
   onSelectNakshatra?: (index: number | null) => void;
+  tourState?: TourVisualState;
 }
 
 const ORBIT_RADIUS_SUN = 15;
@@ -132,6 +144,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
   onCameraPresetChange,
   selectedNakshatraIndex = null,
   onSelectNakshatra,
+  tourState,
 }) => {
   const { language } = useLanguage();
   const { theme } = useTheme();
@@ -152,6 +165,11 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
   const onCameraPresetChangeRef = useRef(onCameraPresetChange);
   const onSelectNakshatraRef = useRef(onSelectNakshatra);
   const selectedNakshatraRef = useRef<number | null>(selectedNakshatraIndex);
+  const tourStateRef = useRef<TourVisualState | undefined>(tourState);
+
+  useEffect(() => {
+    tourStateRef.current = tourState;
+  }, [tourState]);
 
   useEffect(() => {
     themeRef.current = theme;
@@ -204,6 +222,12 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
   const tithiSectorRef = useRef<THREE.Mesh | null>(null);
   const starMatRef = useRef<THREE.PointsMaterial | null>(null);
   const astrolabeLinesRef = useRef<THREE.LineSegments | null>(null);
+
+  // Tour 3D Props (Golden Vimana + Manim-style animated overlays)
+  const vimanaRigRef = useRef<VimanaRig | null>(null);
+  const tourSlicesRef = useRef<THREE.LineSegments | null>(null);
+  const tourStartFlagRef = useRef<THREE.Group | null>(null);
+  const tourGapArcRef = useRef<THREE.Line | null>(null);
 
   // Rings & Orbit lines
   const nakshatraRingLineRef = useRef<THREE.Line | null>(null);
@@ -318,7 +342,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     const ctx = canvas.getContext('2d')!;
     ctx.clearRect(0, 0, 440, 80);
 
-    ctx.fillStyle = mode === 'dark' ? 'rgba(2, 6, 23, 0.9)' : 'rgba(255, 255, 255, 0.96)';
+    ctx.fillStyle = mode === 'dark' ? 'rgba(2, 6, 23, 0.92)' : 'rgba(255, 255, 255, 0.98)';
     ctx.beginPath();
     if (ctx.roundRect) {
       ctx.roundRect(10, 10, 420, 60, 20);
@@ -326,17 +350,17 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       ctx.rect(10, 10, 420, 60);
     }
     ctx.fill();
-    ctx.strokeStyle = mode === 'dark' ? 'rgba(56, 189, 248, 0.75)' : 'rgba(2, 132, 199, 0.9)';
-    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = mode === 'dark' ? 'rgba(56, 189, 248, 0.8)' : '#0284c7';
+    ctx.lineWidth = mode === 'dark' ? 3.5 : 4.5;
     ctx.stroke();
 
-    ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillStyle = mode === 'dark' ? '#38bdf8' : '#0c4a6e';
+    ctx.font = 'bold 25px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillStyle = mode === 'dark' ? '#38bdf8' : '#0f172a';
     ctx.textAlign = 'center';
     ctx.fillText(
       lang === 'hi' ? 'दृष्टि रेखा (पृथ्वी ➔ चन्द्र ➔ नक्षत्र)' : 'Lunar Sightline (Earth ➔ Moon)',
       220,
-      48
+      49
     );
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -366,9 +390,9 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       bgGrad.addColorStop(0.7, 'rgba(15, 23, 42, 0.96)');
       bgGrad.addColorStop(1, 'rgba(217, 119, 6, 0.92)');
     } else {
-      bgGrad.addColorStop(0, 'rgba(255, 252, 240, 0.99)');
-      bgGrad.addColorStop(0.74, 'rgba(254, 243, 199, 0.98)');
-      bgGrad.addColorStop(1, 'rgba(217, 119, 6, 0.95)');
+      bgGrad.addColorStop(0, '#ffffff');
+      bgGrad.addColorStop(0.74, '#fef3c7');
+      bgGrad.addColorStop(1, '#f59e0b');
     }
 
     ctx.fillStyle = bgGrad;
@@ -377,8 +401,8 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     ctx.fill();
 
     // Outer metallic boundary ring
-    ctx.strokeStyle = mode === 'dark' ? '#fbbf24' : '#92400e';
-    ctx.lineWidth = mode === 'dark' ? 10 : 12;
+    ctx.strokeStyle = mode === 'dark' ? '#fbbf24' : '#78350f';
+    ctx.lineWidth = mode === 'dark' ? 10 : 15;
     ctx.beginPath();
     ctx.arc(256, 256, 234, 0, Math.PI * 2);
     ctx.stroke();
@@ -426,27 +450,31 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
 
     // Devanagari Hindi Name
     ctx.save();
-    ctx.font = 'bold 64px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillStyle = mode === 'dark' ? '#fef08a' : '#1e1b4b';
+    ctx.font = `${mode === 'dark' ? 'bold 64px' : '800 72px'} -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = mode === 'dark' ? '#fef08a' : '#090d16';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.shadowColor = mode === 'dark' ? 'rgba(0, 0, 0, 0.95)' : 'rgba(255, 255, 255, 0.8)';
-    ctx.shadowBlur = mode === 'dark' ? 10 : 4;
+    if (mode === 'dark') {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+      ctx.shadowBlur = 10;
+    }
     const hindiMetrics = ctx.measureText(hindiName);
     const hindiAscent = hindiMetrics.actualBoundingBoxAscent || 44;
     const hindiDescent = hindiMetrics.actualBoundingBoxDescent || 12;
-    const hindiCenterY = 320 + (hindiAscent - hindiDescent) / 2;
+    const hindiCenterY = 318 + (hindiAscent - hindiDescent) / 2;
     ctx.fillText(hindiName, 256, hindiCenterY);
     ctx.restore();
 
     // English Name & Lunar Mansion Number
     ctx.save();
-    ctx.font = '700 44px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillStyle = mode === 'dark' ? '#ffffff' : '#78350f';
+    ctx.font = `${mode === 'dark' ? '700 44px' : '800 50px'} -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillStyle = mode === 'dark' ? '#ffffff' : '#1e1b4b';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.shadowColor = mode === 'dark' ? 'rgba(0, 0, 0, 0.95)' : 'rgba(255, 255, 255, 0.7)';
-    ctx.shadowBlur = mode === 'dark' ? 8 : 3;
+    if (mode === 'dark') {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+      ctx.shadowBlur = 8;
+    }
     const englishLabel = `${index + 1}. ${englishName}`;
     const engMetrics = ctx.measureText(englishLabel);
     const engAscent = engMetrics.actualBoundingBoxAscent || 32;
@@ -927,6 +955,53 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     starMatRef.current = starMat;
     scene.add(new THREE.Points(starGeo, starMat));
 
+    // 9. Golden Vedic Vimana & 3D Tour Visualizers
+    const vimanaRig = createGoldenVimana(themeRef.current);
+    vimanaRig.root.visible = Boolean(tourStateRef.current?.active);
+    scene.add(vimanaRig.root);
+    vimanaRigRef.current = vimanaRig;
+
+    // 12-deg Tithi Slice Dividers (Chapter 3)
+    const sliceMat = new THREE.LineBasicMaterial({
+      color: isDarkInit ? 0xfbbf24 : 0xd97706,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const tourSlices = new THREE.LineSegments(new THREE.BufferGeometry(), sliceMat);
+    tourSlices.visible = false;
+    scene.add(tourSlices);
+    tourSlicesRef.current = tourSlices;
+
+    // Start Flag Beacon (Chapter 4 - Cosmic Chase)
+    const flagGroup = new THREE.Group();
+    const poleMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24, toneMapped: false });
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 10), poleMat);
+    pole.position.y = 1.4;
+    flagGroup.add(pole);
+    const pennantMat = new THREE.MeshBasicMaterial({
+      color: 0xf43f5e,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const pennant = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 3), pennantMat);
+    pennant.rotation.z = -Math.PI / 2;
+    pennant.position.set(0.45, 2.45, 0);
+    flagGroup.add(pennant);
+    flagGroup.visible = false;
+    scene.add(flagGroup);
+    tourStartFlagRef.current = flagGroup;
+
+    // Animated Gap / Stepping Arc (Chapters 2, 4, 5)
+    const gapArcMat = new THREE.LineBasicMaterial({
+      color: 0xf43f5e,
+      transparent: true,
+      opacity: 0.95,
+    });
+    const gapArc = new THREE.Line(new THREE.BufferGeometry(), gapArcMat);
+    gapArc.visible = false;
+    scene.add(gapArc);
+    tourGapArcRef.current = gapArc;
+
     // Raycaster & Pointer controls
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
@@ -1057,10 +1132,15 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
 
     // Animation Loop
     let animationFrameId: number;
+    let prevAnimTime = performance.now() * 0.001;
+    const vimanaTargetPos = new THREE.Vector3();
+    const vimanaLookPos = new THREE.Vector3();
 
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate);
       const time = performance.now() * 0.001;
+      const dt = Math.min(Math.max(time - prevAnimTime, 0.001), 0.1);
+      prevAnimTime = time;
 
       // Smoothly interpolate themeMix (0 = Dark Cosmos, 1 = Solar Observatory)
       const targetMix = themeRef.current === 'light' ? 1.0 : 0.0;
@@ -1075,13 +1155,123 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
         atmosphereUniformsRef.current.uThemeMix.value = mixVal;
       }
       if (bloomPassRef.current) {
-        bloomPassRef.current.strength = 0.45 * (1 - mixVal) + 0.08 * mixVal;
+        // Zero out bloom in Light Mode so white haze never blurs dark medallion/pill typography
+        bloomPassRef.current.strength = 0.45 * (1 - mixVal);
+        bloomPassRef.current.threshold = 0.74 + 0.24 * mixVal;
       }
       if (ambientLightRef.current) {
         ambientLightRef.current.intensity = 0.45 * (1 - mixVal) + 1.22 * mixVal;
       }
       if (hemiLightRef.current) {
         hemiLightRef.current.intensity = 0.14 * (1 - mixVal) + 0.72 * mixVal;
+      }
+
+      // Guided Golden Vimana Tour Flight & Camera Choreography
+      const activeTour = tourStateRef.current;
+      if (vimanaRigRef.current) {
+        if (activeTour?.active) {
+          vimanaRigRef.current.root.visible = true;
+          const p = activeTour.chapterProgress;
+          const moonRad = (panchangRef.current.angles.moonSidereal * Math.PI) / 180;
+          const sunRad = (panchangRef.current.angles.sunSidereal * Math.PI) / 180;
+
+          if (activeTour.chapterId === 'sightline') {
+            // Swoop near Earth -> Moon sightline, aiming toward active Nakshatra
+            const dist = THREE.MathUtils.lerp(3.2, 8.8, p);
+            vimanaTargetPos.set(
+              Math.cos(moonRad + 0.16) * dist,
+              2.2 + Math.sin(time * 2.2) * 0.25,
+              -Math.sin(moonRad + 0.16) * dist
+            );
+            vimanaLookPos.set(
+              Math.cos(moonRad) * NAKSHATRA_RING_RADIUS,
+              0.3,
+              -Math.sin(moonRad) * NAKSHATRA_RING_RADIUS
+            );
+            if (!isDraggingRef.current) {
+              targetSceneRotationRef.current.x = 0.28;
+              targetSceneRotationRef.current.y = -(Math.PI / 2 - moonRad) + 0.28;
+              targetCameraPosRef.current.set(0, defaultCamYRef.current * 0.8, defaultDistanceRef.current * 0.88);
+            }
+          } else if (activeTour.chapterId === 'nakshatras') {
+            // Cruise along the outer Nakshatra ring
+            const sweepAngle = moonRad + p * 0.55;
+            const cruiseR = NAKSHATRA_RING_RADIUS - 1.6;
+            vimanaTargetPos.set(
+              Math.cos(sweepAngle) * cruiseR,
+              2.1 + Math.sin(time * 2.8) * 0.35,
+              -Math.sin(sweepAngle) * cruiseR
+            );
+            vimanaLookPos.set(
+              Math.cos(sweepAngle + 0.35) * NAKSHATRA_RING_RADIUS,
+              0.3,
+              -Math.sin(sweepAngle + 0.35) * NAKSHATRA_RING_RADIUS
+            );
+            if (!isDraggingRef.current) {
+              targetSceneRotationRef.current.x = 0.34;
+              targetSceneRotationRef.current.y = -(Math.PI / 2 - sweepAngle) + 0.15;
+              targetCameraPosRef.current.set(0, defaultCamYRef.current * 1.15, defaultDistanceRef.current * 1.05);
+            }
+          } else if (activeTour.chapterId === 'tithi') {
+            // Rise overhead above the Sun-Moon pizza-slice wedge
+            const midAngle = sunRad + (panchangRef.current.angles.relative * Math.PI) / 360;
+            vimanaTargetPos.set(
+              Math.cos(midAngle) * 10.2,
+              4.2 + Math.sin(time * 2) * 0.3,
+              -Math.sin(midAngle) * 10.2
+            );
+            vimanaLookPos.set(0, 0, 0);
+            if (!isDraggingRef.current) {
+              const aspect = cameraRef.current?.aspect || 1.6;
+              const halfFovRad = (45 / 2) * (Math.PI / 180);
+              const topY = Math.max(
+                23 / Math.tan(halfFovRad),
+                22 / (Math.tan(halfFovRad) * Math.max(aspect, 0.6))
+              );
+              targetCameraPosRef.current.set(0, topY * 0.9, 9);
+              targetSceneRotationRef.current.x = 0.08;
+            }
+          } else if (activeTour.chapterId === 'chase') {
+            // Escort the Moon chasing the Sun past the Start Flag
+            vimanaTargetPos.set(
+              Math.cos(moonRad - 0.25) * (ORBIT_RADIUS_MOON + 3.2),
+              2.6 + Math.sin(time * 2.5) * 0.3,
+              -Math.sin(moonRad - 0.25) * (ORBIT_RADIUS_MOON + 3.2)
+            );
+            vimanaLookPos.set(
+              Math.cos(sunRad) * ORBIT_RADIUS_SUN,
+              0,
+              -Math.sin(sunRad) * ORBIT_RADIUS_SUN
+            );
+            if (!isDraggingRef.current) {
+              targetSceneRotationRef.current.x = 0.36;
+              targetSceneRotationRef.current.y = -(Math.PI / 2 - sunRad) + 0.2;
+              targetCameraPosRef.current.set(0, defaultCamYRef.current * 1.12, defaultDistanceRef.current * 1.02);
+            }
+          } else {
+            // Chapter 5: Hero orbit overlooking the full astrolabe & 11-day drift ring
+            const heroAngle = sunRad + time * 0.35;
+            vimanaTargetPos.set(
+              Math.cos(heroAngle) * 12.2,
+              4.6 + Math.sin(time * 1.8) * 0.35,
+              -Math.sin(heroAngle) * 12.2
+            );
+            vimanaLookPos.set(
+              Math.cos(heroAngle + 0.45) * 12.2,
+              3.8,
+              -Math.sin(heroAngle + 0.45) * 12.2
+            );
+            if (!isDraggingRef.current) {
+              targetSceneRotationRef.current.x = 0.34;
+              targetSceneRotationRef.current.y = -0.35 + Math.sin(time * 0.25) * 0.15;
+              targetCameraPosRef.current.set(0, defaultCamYRef.current * 1.15, defaultDistanceRef.current * 1.05);
+            }
+          }
+
+          vimanaRigRef.current.update(time, dt, vimanaTargetPos, vimanaLookPos, themeRef.current);
+        } else {
+          vimanaRigRef.current.root.visible = false;
+        }
       }
 
       // Inertia & Smooth Dragging
@@ -1165,6 +1355,7 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('touchend', handleTouchEnd);
       domEl.removeEventListener('wheel', handleWheel);
+      vimanaRigRef.current?.dispose();
       composer.dispose();
       renderer.dispose();
     };
@@ -1260,6 +1451,8 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
       sightlineLabelRef.current.material.map = getSightlineLabelTexture(language, theme);
       sightlineLabelRef.current.material.needsUpdate = true;
     }
+
+    vimanaRigRef.current?.setTheme(theme);
   }, [theme, language]);
 
   // Smooth Camera View Presets
@@ -1443,14 +1636,14 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     if (nakshatraSpritesRef.current.length === 27) {
       nakshatraSpritesRef.current.forEach((sprite, idx) => {
         if (idx === activeIdx) {
-          sprite.scale.set(3.8, 3.8, 1);
+          sprite.scale.set(4.0, 4.0, 1);
           sprite.material.opacity = 1.0;
         } else if (idx === selectedNakshatraIndex) {
-          sprite.scale.set(3.2, 3.2, 1);
+          sprite.scale.set(3.4, 3.4, 1);
           sprite.material.opacity = 1.0;
         } else {
-          sprite.scale.set(2.3, 2.3, 1);
-          sprite.material.opacity = theme === 'dark' ? 0.8 : 0.98;
+          sprite.scale.set(2.55, 2.55, 1);
+          sprite.material.opacity = theme === 'dark' ? 0.84 : 1.0;
         }
       });
     }
@@ -1479,7 +1672,93 @@ export const CelestialCanvas: React.FC<CelestialCanvasProps> = ({
     newGeo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     newGeo.computeVertexNormals();
     tithiSectorRef.current.geometry = newGeo;
-  }, [panchang, offsetDays, language, theme, selectedNakshatraIndex]);
+
+    // 3D Manim-style Tour Overlays (Slices, Start Flag, Catch-Up Gap Arc)
+    if (tourSlicesRef.current) {
+      if (tourState?.active && tourState.chapterId === 'tithi') {
+        const slicePts: THREE.Vector3[] = [];
+        const numSlices = Math.max(1, Math.floor(relAngle / 12));
+        for (let s = 0; s <= numSlices; s++) {
+          const sliceRad = sunRad + (s * 12 * Math.PI) / 180;
+          slicePts.push(
+            new THREE.Vector3(0, 0.06, 0),
+            new THREE.Vector3(
+              Math.cos(sliceRad) * (ORBIT_RADIUS_SUN + 0.3),
+              0.06,
+              -Math.sin(sliceRad) * (ORBIT_RADIUS_SUN + 0.3)
+            )
+          );
+        }
+        tourSlicesRef.current.geometry.dispose();
+        tourSlicesRef.current.geometry = new THREE.BufferGeometry().setFromPoints(slicePts);
+        (tourSlicesRef.current.material as THREE.LineBasicMaterial).color.setHex(
+          theme === 'dark' ? 0xfbbf24 : 0xd97706
+        );
+        tourSlicesRef.current.visible = true;
+      } else {
+        tourSlicesRef.current.visible = false;
+      }
+    }
+
+    if (tourStartFlagRef.current) {
+      if (tourState?.active && tourState.chapterId === 'chase') {
+        const flagRad = (tourState.chaseStartMoonDeg * Math.PI) / 180;
+        tourStartFlagRef.current.position.set(
+          Math.cos(flagRad) * (ORBIT_RADIUS_MOON + 0.85),
+          0,
+          -Math.sin(flagRad) * (ORBIT_RADIUS_MOON + 0.85)
+        );
+        tourStartFlagRef.current.visible = true;
+      } else {
+        tourStartFlagRef.current.visible = false;
+      }
+    }
+
+    if (tourGapArcRef.current) {
+      if (tourState?.active && tourState.chapterId === 'chase' && tourState.chapterProgress > 0.35) {
+        const startSunRad = (tourState.chaseStartSunDeg * Math.PI) / 180;
+        const deltaDeg = ((sunLon - tourState.chaseStartSunDeg + 360) % 360);
+        const sweepRad = (Math.min(deltaDeg, 45) * Math.PI) / 180;
+        const arcPts: THREE.Vector3[] = [];
+        const arcSegs = 28;
+        for (let i = 0; i <= arcSegs; i++) {
+          const a = startSunRad + (i / arcSegs) * sweepRad;
+          arcPts.push(
+            new THREE.Vector3(
+              Math.cos(a) * (ORBIT_RADIUS_SUN + 0.8),
+              0.25,
+              -Math.sin(a) * (ORBIT_RADIUS_SUN + 0.8)
+            )
+          );
+        }
+        tourGapArcRef.current.geometry.dispose();
+        tourGapArcRef.current.geometry = new THREE.BufferGeometry().setFromPoints(arcPts);
+        (tourGapArcRef.current.material as THREE.LineBasicMaterial).color.setHex(0xf43f5e);
+        tourGapArcRef.current.visible = true;
+      } else if (tourState?.active && tourState.chapterId === 'adhika') {
+        // Highlight the 11-day (~10.8°) solar drift arc on the Sun's orbit
+        const arcPts: THREE.Vector3[] = [];
+        const arcSegs = 24;
+        const driftSweepRad = ((11 / 365.25) * Math.PI * 2) * (0.4 + 0.6 * tourState.chapterProgress);
+        for (let i = 0; i <= arcSegs; i++) {
+          const a = sunRad + (i / arcSegs) * driftSweepRad;
+          arcPts.push(
+            new THREE.Vector3(
+              Math.cos(a) * (ORBIT_RADIUS_SUN + 0.85),
+              0.25,
+              -Math.sin(a) * (ORBIT_RADIUS_SUN + 0.85)
+            )
+          );
+        }
+        tourGapArcRef.current.geometry.dispose();
+        tourGapArcRef.current.geometry = new THREE.BufferGeometry().setFromPoints(arcPts);
+        (tourGapArcRef.current.material as THREE.LineBasicMaterial).color.setHex(0xf59e0b);
+        tourGapArcRef.current.visible = true;
+      } else {
+        tourGapArcRef.current.visible = false;
+      }
+    }
+  }, [panchang, offsetDays, language, theme, selectedNakshatraIndex, tourState]);
 
   return (
     <div className="absolute inset-0 w-full h-full overflow-hidden">
